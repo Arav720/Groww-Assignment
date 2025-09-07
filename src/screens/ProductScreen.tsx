@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Image,
   Alert,
 } from 'react-native';
@@ -14,15 +13,170 @@ import { getCompanyOverview } from '../services/apiClient';
 import { CompanyOverview } from '../types/api';
 import { addToWatchlist } from './WatchlistScreen';
 
+// Chart data type
+interface ChartDataPoint {
+  value: number;
+  date: Date;
+}
+
 interface ProductScreenParams {
   symbol: string;
   logo?: string;
 }
 
+// Generate realistic stock price data for demo
+const generateChartData = (symbol: string) => {
+  const basePrice = 100 + (symbol.charCodeAt(0) % 50);
+  const data = [];
+  let price = basePrice;
+  
+  for (let i = 0; i < 30; i++) {
+    const change = (Math.random() - 0.5) * 5;
+    price = Math.max(price + change, basePrice * 0.7);
+    data.push({
+      value: parseFloat(price.toFixed(2)),
+      date: new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000),
+    });
+  }
+  
+  return data;
+};
+
+// Skeleton Component
+const SkeletonLoader = () => (
+  <View className="flex-1 bg-gray-50 dark:bg-gray-900">
+    {/* Header Skeleton */}
+    <View className="px-4 py-6 bg-gradient-to-r from-blue-500 to-purple-600">
+      <View className="mb-4">
+        <View className="w-12 h-6 bg-white/20 rounded" />
+      </View>
+      <View className="flex-row items-center space-x-4">
+        <View className="w-15 h-15 bg-white/20 rounded-full" />
+        <View className="flex-1 space-y-2">
+          <View className="w-20 h-8 bg-white/20 rounded" />
+          <View className="w-32 h-5 bg-white/20 rounded" />
+          <View className="w-16 h-4 bg-white/20 rounded" />
+        </View>
+      </View>
+    </View>
+
+    {/* Chart Skeleton */}
+    <View className="p-4">
+      <View className="bg-white dark:bg-gray-800 rounded-xl p-4 mb-4 shadow-sm">
+        <View className="w-24 h-6 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+        <View className="h-48 bg-gray-200 dark:bg-gray-700 rounded" />
+      </View>
+    </View>
+
+    {/* Content Skeleton */}
+    <View className="px-4 space-y-4">
+      <View className="w-32 h-6 bg-gray-200 dark:bg-gray-700 rounded" />
+      <View className="space-y-2">
+        {[...Array(6)].map((_, i) => (
+          <View key={i} className="flex-row justify-between py-2">
+            <View className="w-24 h-4 bg-gray-200 dark:bg-gray-700 rounded" />
+            <View className="w-16 h-4 bg-gray-200 dark:bg-gray-700 rounded" />
+          </View>
+        ))}
+      </View>
+    </View>
+  </View>
+);
+
+// Simple Price Chart Component using basic Views
+const PriceChart = ({ data }: { data: ChartDataPoint[] }) => {
+  const isPositive = data[data.length - 1]?.value > data[0]?.value;
+  const backgroundColor = isPositive ? 'bg-green-50' : 'bg-red-50';
+  const borderColor = isPositive ? 'border-green-200' : 'border-red-200';
+  
+  // Calculate chart dimensions
+  const maxValue = Math.max(...data.map(d => d.value));
+  const minValue = Math.min(...data.map(d => d.value));
+  const range = maxValue - minValue;
+  
+  return (
+    <View className="bg-white dark:bg-gray-800 rounded-xl p-4 mb-4 shadow-sm">
+      <View className="flex-row justify-between items-center mb-4">
+        <Text className="text-lg font-bold text-gray-900 dark:text-white">
+          Price Chart (30 Days)
+        </Text>
+        <View className={`px-3 py-1 rounded-full ${isPositive ? 'bg-green-100' : 'bg-red-100'}`}>
+          <Text className={`text-sm font-medium ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
+            {isPositive ? '↗' : '↘'} {Math.abs(((data[data.length - 1]?.value - data[0]?.value) / data[0]?.value * 100) || 0).toFixed(2)}%
+          </Text>
+        </View>
+      </View>
+      
+      {/* Simple Line Chart using Views */}
+      <View className={`h-48 ${backgroundColor} ${borderColor} border rounded-lg p-4 relative`}>
+        {/* Y-axis labels */}
+        <View className="absolute left-1 top-2 bottom-2 justify-between">
+          <Text className="text-xs text-gray-500">${maxValue.toFixed(0)}</Text>
+          <Text className="text-xs text-gray-500">${((maxValue + minValue) / 2).toFixed(0)}</Text>
+          <Text className="text-xs text-gray-500">${minValue.toFixed(0)}</Text>
+        </View>
+        
+        {/* Chart area */}
+        <View className="ml-8 h-full flex-row items-end">
+          {data.map((point, index) => {
+            const height = range > 0 ? ((point.value - minValue) / range) * 160 : 80;
+            return (
+              <View
+                key={index}
+                className="flex-1 justify-end items-center"
+              >
+                {/* Data point */}
+                <View 
+                  className={`w-1 rounded-t-sm ${isPositive ? 'bg-green-500' : 'bg-red-500'}`}
+                  style={{ height: Math.max(height, 2) }}
+                />
+                {/* Date label (show every 5th day) */}
+                {index % 5 === 0 && (
+                  <Text className="text-xs text-gray-400 mt-1">
+                    {point.date.getDate()}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+        
+        {/* Current price indicator */}
+        <View className="absolute right-2 top-1/2 -translate-y-1/2">
+          <View className={`px-2 py-1 rounded ${isPositive ? 'bg-green-500' : 'bg-red-500'}`}>
+            <Text className="text-white text-xs font-medium">
+              ${data[data.length - 1]?.value.toFixed(2)}
+            </Text>
+          </View>
+        </View>
+      </View>
+      
+      {/* Chart stats */}
+      <View className="flex-row justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+        <View className="items-center">
+          <Text className="text-xs text-gray-500 dark:text-gray-400">High</Text>
+          <Text className="text-sm font-medium text-gray-900 dark:text-white">${maxValue.toFixed(2)}</Text>
+        </View>
+        <View className="items-center">
+          <Text className="text-xs text-gray-500 dark:text-gray-400">Low</Text>
+          <Text className="text-sm font-medium text-gray-900 dark:text-white">${minValue.toFixed(2)}</Text>
+        </View>
+        <View className="items-center">
+          <Text className="text-xs text-gray-500 dark:text-gray-400">Range</Text>
+          <Text className="text-sm font-medium text-gray-900 dark:text-white">${range.toFixed(2)}</Text>
+        </View>
+      </View>
+    </View>
+  );
+};
+
 export const ProductScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const { symbol, logo } = (route.params as ProductScreenParams) || {};
+
+  // Memoize chart data for better performance
+  const chartData = useMemo(() => generateChartData(symbol || 'STOCK'), [symbol]);
 
   const {
     data: companyData,
@@ -34,10 +188,11 @@ export const ProductScreen: React.FC = () => {
     queryKey: ['company', symbol],
     queryFn: () => getCompanyOverview(symbol),
     enabled: !!symbol,
-    staleTime: 30 * 60 * 1000, // 30 minutes
-    gcTime: 4 * 60 * 60 * 1000, // 4 hours (changed from cacheTime)
-    retry: 3,
-    retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 30000),
+    // Optimized cache settings for prefetched data
+    staleTime: 24 * 60 * 60 * 1000, // 24 hours - prefetched data stays fresh longer
+    gcTime: 48 * 60 * 60 * 1000, // 48 hours in cache
+    retry: 1, // Reduce retries for faster failure
+    retryDelay: 1000, // Quick retry
   }) as { data: CompanyOverview | undefined; isLoading: boolean; isError: boolean; error: any; refetch: () => void };
 
   if (!symbol) {
@@ -49,14 +204,7 @@ export const ProductScreen: React.FC = () => {
   }
 
   if (isLoading) {
-    return (
-      <View className="flex-1 justify-center items-center bg-white dark:bg-gray-900">
-        <ActivityIndicator size="large" color="#3B82F6" />
-        <Text className="text-gray-600 dark:text-gray-400 mt-2">
-          Loading company details...
-        </Text>
-      </View>
-    );
+    return <SkeletonLoader />;
   }
 
   if (isError) {
@@ -143,6 +291,11 @@ export const ProductScreen: React.FC = () => {
             <Text className="text-white opacity-75">{companyData.Exchange || 'N/A'}</Text>
           </View>
         </View>
+      </View>
+
+      {/* Price Chart */}
+      <View className="px-4 pb-4">
+        <PriceChart data={chartData} />
       </View>
 
       {/* Company Overview */}

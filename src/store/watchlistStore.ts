@@ -1,11 +1,25 @@
 import { WatchlistStore, Watchlist, WatchlistItem } from '../types/watchlist';
-import { getStorageItem, setStorageItem, STORAGE_KEYS } from './mmkv';
+import { getStorageItem, setStorageItem, removeStorageItem, STORAGE_KEYS } from './mmkv';
 
 class WatchlistManager {
   private getWatchlistStore(): WatchlistStore {
-    return getStorageItem<WatchlistStore>(STORAGE_KEYS.WATCHLISTS) || {
-      watchlists: [],
-    };
+    try {
+      const store = getStorageItem<WatchlistStore>(STORAGE_KEYS.WATCHLISTS);
+      if (!store) {
+        return { watchlists: [] };
+      }
+      
+      // Validate the store structure
+      if (!Array.isArray(store.watchlists)) {
+        console.warn('Invalid watchlist store format, resetting...');
+        return { watchlists: [] };
+      }
+      
+      return store;
+    } catch (error) {
+      console.error('Error reading watchlist store:', error);
+      return { watchlists: [] };
+    }
   }
 
   private saveWatchlistStore(store: WatchlistStore): void {
@@ -43,33 +57,48 @@ class WatchlistManager {
   }
 
   addToWatchlist(watchlistId: string, item: Omit<WatchlistItem, 'addedAt'>): boolean {
-    const store = this.getWatchlistStore();
-    const watchlist = store.watchlists.find(w => w.id === watchlistId);
-    
-    if (!watchlist) return false;
+    try {
+      const store = this.getWatchlistStore();
+      const watchlist = store.watchlists.find(w => w.id === watchlistId);
+      
+      if (!watchlist) return false;
 
-    // Check if item already exists
-    const exists = watchlist.items.some(i => i.symbol === item.symbol);
-    if (exists) return false;
+      // Validate the item has all required fields
+      if (!item.ticker || 
+          item.price === undefined || 
+          item.change_amount === undefined || 
+          item.change_percentage === undefined || 
+          item.volume === undefined) {
+        console.error('Invalid stock item data:', item);
+        return false;
+      }
 
-    watchlist.items.push({
-      ...item,
-      addedAt: Date.now(),
-    });
-    watchlist.updatedAt = Date.now();
+      // Check if item already exists
+      const exists = watchlist.items.some(i => i.ticker === item.ticker);
+      if (exists) return false;
 
-    this.saveWatchlistStore(store);
-    return true;
+      watchlist.items.push({
+        ...item,
+        addedAt: Date.now(),
+      });
+      watchlist.updatedAt = Date.now();
+
+      this.saveWatchlistStore(store);
+      return true;
+    } catch (error) {
+      console.error('Error adding to watchlist:', error);
+      return false;
+    }
   }
 
-  removeFromWatchlist(watchlistId: string, symbol: string): boolean {
+  removeFromWatchlist(watchlistId: string, ticker: string): boolean {
     const store = this.getWatchlistStore();
     const watchlist = store.watchlists.find(w => w.id === watchlistId);
     
     if (!watchlist) return false;
 
     const initialLength = watchlist.items.length;
-    watchlist.items = watchlist.items.filter(item => item.symbol !== symbol);
+    watchlist.items = watchlist.items.filter(item => item.ticker !== ticker);
     
     if (watchlist.items.length !== initialLength) {
       watchlist.updatedAt = Date.now();
@@ -97,17 +126,17 @@ class WatchlistManager {
     return false;
   }
 
-  isInWatchlist(symbol: string): boolean {
+  isInWatchlist(ticker: string): boolean {
     const store = this.getWatchlistStore();
     return store.watchlists.some(watchlist => 
-      watchlist.items.some(item => item.symbol === symbol)
+      watchlist.items.some(item => item.ticker === ticker)
     );
   }
 
-  getWatchlistsContaining(symbol: string): Watchlist[] {
+  getWatchlistsContaining(ticker: string): Watchlist[] {
     const store = this.getWatchlistStore();
     return store.watchlists.filter(watchlist =>
-      watchlist.items.some(item => item.symbol === symbol)
+      watchlist.items.some(item => item.ticker === ticker)
     );
   }
 
@@ -126,6 +155,16 @@ class WatchlistManager {
     store.defaultWatchlistId = id;
     this.saveWatchlistStore(store);
     return true;
+  }
+
+  // Utility function to reset corrupted data
+  resetWatchlistData(): void {
+    try {
+      removeStorageItem(STORAGE_KEYS.WATCHLISTS);
+      console.log('Watchlist data reset successfully');
+    } catch (error) {
+      console.error('Error resetting watchlist data:', error);
+    }
   }
 }
 

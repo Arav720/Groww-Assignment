@@ -1,23 +1,20 @@
 import React from 'react';
-import { View, ActivityIndicator, Text } from 'react-native';
+import { View, Text } from 'react-native';
+import { FancyLoader } from './FancyLoader';
 
 interface LoadingSpinnerProps {
   message?: string;
-  size?: 'small' | 'large';
+  type?: 'default' | 'pulse' | 'bounce' | 'wave';
 }
 
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ 
   message = 'Loading...', 
-  size = 'large' 
+  type = 'default' 
 }) => {
   return (
     <View className="flex-1 justify-center items-center p-8">
-      <ActivityIndicator 
-        size={size} 
-        color="#3B82F6" 
-        className="mb-4"
-      />
-      <Text className="text-gray-600 dark:text-gray-300 text-center">
+      <FancyLoader type={type} />
+      <Text className="text-gray-600 dark:text-gray-300 text-center mt-4">
         {message}
       </Text>
     </View>

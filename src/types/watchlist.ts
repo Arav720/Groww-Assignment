@@ -1,6 +1,6 @@
-export interface WatchlistItem {
-  symbol: string;
-  name: string;
+import { StockItem } from './api';
+
+export interface WatchlistItem extends StockItem {
   addedAt: number;
 }
 

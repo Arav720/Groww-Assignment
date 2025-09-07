@@ -23,8 +23,14 @@ export const setTheme = (theme: 'light' | 'dark') => {
 export const getStorageItem = <T>(key: string): T | null => {
   try {
     const item = storage.getString(key);
-    return item ? JSON.parse(item) : null;
-  } catch {
+    if (!item) return null;
+    
+    const parsed = JSON.parse(item);
+    return parsed;
+  } catch (error) {
+    console.error(`Failed to read storage item for key ${key}:`, error);
+    // Clear corrupted data
+    storage.delete(key);
     return null;
   }
 };

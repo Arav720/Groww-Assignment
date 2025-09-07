@@ -5,6 +5,7 @@ export interface StockItem {
   change_percentage: string;
   volume: string;
   logo?: string; // Add logo field
+  name?: string; // Add company name field
 }
 
 export interface TopGainersLosersResponse {
@@ -129,4 +130,5 @@ export interface ApiError {
   message: string;
   code?: string;
   isRateLimit?: boolean;
+  isNetworkError?: boolean;
 }

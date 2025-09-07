@@ -7,7 +7,9 @@ import { TabNavigator } from './TabNavigator';
 import { ProductScreen } from '../screens/ProductScreen';
 import { ViewAllScreen } from '../screens/ViewAllScreen';
 import { navigationRef } from '../utils/NavigationUtils';
-import { useTheme } from '../hooks/useTheme';
+import { useThemeContext } from '../context/ThemeContext';
+import { ThemeProvider } from '../context/ThemeContext';
+import { WatchlistProvider } from '../context/WatchlistContext';
 
 // Create a client
 const queryClient = new QueryClient({
@@ -22,7 +24,7 @@ const queryClient = new QueryClient({
 const Stack = createNativeStackNavigator();
 
 const AppNavigator = () => {
-  const { theme } = useTheme();
+  const { theme } = useThemeContext();
   
   return (
     <NavigationContainer 
@@ -103,7 +105,11 @@ const AppNavigator = () => {
 
 const Navigation = () => (
   <QueryClientProvider client={queryClient}>
-    <AppNavigator />
+    <ThemeProvider>
+      <WatchlistProvider>
+        <AppNavigator />
+      </WatchlistProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 

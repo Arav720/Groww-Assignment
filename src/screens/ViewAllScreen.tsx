@@ -1,17 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
   FlatList,
   TouchableOpacity,
-  ActivityIndicator,
   RefreshControl,
+  StyleSheet,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { StockCard } from '../components/StockCard';
+import { FancyLoader } from '../components/FancyLoader';
 import { getTopGainersLosers } from '../services/apiClient';
 import { StockItem } from '../types/api';
+import { useStockPreloader } from '../hooks/useStockPreloader';
+
+const styles = StyleSheet.create({
+  columnWrapper: {
+    justifyContent: 'space-between',
+  },
+});
 
 interface ViewAllScreenParams {
   type: 'gainers' | 'losers';
@@ -36,17 +44,37 @@ export const ViewAllScreen: React.FC = () => {
   } = useQuery({
     queryKey: ['stocks'],
     queryFn: getTopGainersLosers,
-    staleTime: 30 * 60 * 1000, // 30 minutes
-    gcTime: 4 * 60 * 60 * 1000, // 4 hours
-    retry: 3,
+    staleTime: 10 * 60 * 1000, // 10 minutes cache
+    gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+    retry: (failureCount, err: any) => {
+      // Don't retry network errors, but retry other errors up to 2 times
+      if (err?.isNetworkError) return false;
+      return failureCount < 2;
+    },
     retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
+
+  const currentData = type === 'gainers' ? stockData?.top_gainers : stockData?.top_losers;
+  const allItems = useMemo(() => currentData || [], [currentData]);
+  
+  // Prepare data for prefetching - prioritize visible items
+  const prefetchData = useMemo(() => {
+    if (!allItems.length) return [];
+    
+    // Get current page items plus next page for prefetching
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + (itemsPerPage * 2); // Current + next page
+    return allItems.slice(0, endIndex);
+  }, [allItems, currentPage, itemsPerPage]);
+
+  // Prefetch company details for current and next page items
+  useStockPreloader(prefetchData);
 
   if (isLoading) {
     return (
       <View className="flex-1 justify-center items-center bg-white dark:bg-gray-900">
-        <ActivityIndicator size="large" color="#3B82F6" />
-        <Text className="text-gray-600 dark:text-gray-400 mt-2">
+        <FancyLoader type="bounce" />
+        <Text className="text-gray-600 dark:text-gray-400 mt-4">
           Loading {title.toLowerCase()}...
         </Text>
       </View>
@@ -56,7 +84,12 @@ export const ViewAllScreen: React.FC = () => {
   if (isError) {
     return (
       <View className="flex-1 justify-center items-center bg-white dark:bg-gray-900 px-4">
-        <Text className="text-red-500 text-center mb-4">
+        <FancyLoader size={48} />
+        <Text className="text-6xl mb-4">⚠️</Text>
+        <Text className="text-xl font-bold text-gray-900 dark:text-white mb-2 text-center">
+          Something Went Wrong
+        </Text>
+        <Text className="text-gray-600 dark:text-gray-400 text-center mb-6">
           {error instanceof Error ? error.message : `Failed to load ${title.toLowerCase()}`}
         </Text>
         <TouchableOpacity
@@ -69,9 +102,6 @@ export const ViewAllScreen: React.FC = () => {
     );
   }
 
-  const currentData = type === 'gainers' ? stockData?.top_gainers : stockData?.top_losers;
-  const allItems = currentData || [];
-  
   // Pagination logic
   const totalPages = Math.ceil(allItems.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -103,13 +133,13 @@ export const ViewAllScreen: React.FC = () => {
         {title}
       </Text>
       <Text className="text-gray-600 dark:text-gray-400">
-        Showing {displayItems.length} of {allItems.length} stocks
+        {type === 'gainers' ? 'Top Gainers' : 'Top Losers'} • {displayItems.length} of {allItems.length} stocks
       </Text>
     </View>
   );
 
-  const renderItem = ({ item }: { item: StockItem; index: number }) => (
-    <View className="px-4 py-2">
+  const renderItem = ({ item }: { item: StockItem }) => (
+    <View className="flex-1 px-2 py-2">
       <StockCard stock={item} />
     </View>
   );
@@ -184,14 +214,16 @@ export const ViewAllScreen: React.FC = () => {
   }
 
   return (
-    <View className="flex-1 bg-white dark:bg-gray-900">
+    <View className="flex-1 bg-gray-50 dark:bg-gray-900">
       <FlatList
         data={displayItems}
         renderItem={renderItem}
-        keyExtractor={(item, index) => `${item.ticker}-${index}`}
+        keyExtractor={(item) => item.ticker}
         ListHeaderComponent={renderHeader}
         ListFooterComponent={renderPagination}
         showsVerticalScrollIndicator={false}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -200,7 +232,7 @@ export const ViewAllScreen: React.FC = () => {
             tintColor="#3B82F6"
           />
         }
-        />{' '}
+      />
     </View>
   );
 };

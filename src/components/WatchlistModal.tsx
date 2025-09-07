@@ -4,17 +4,18 @@ import {
   Text,
   Modal,
   TouchableOpacity,
+  FlatList,
   TextInput,
-  ScrollView,
   Alert,
 } from 'react-native';
-import { useWatchlist } from '../hooks/useWatchlist';
-import { WatchlistItem } from '../types/watchlist';
+import { StockItem } from '../types/api';
+import { useWatchlist } from '../context/WatchlistContext';
+import { FancyLoader } from './FancyLoader';
 
 interface WatchlistModalProps {
   visible: boolean;
   onClose: () => void;
-  stock: Omit<WatchlistItem, 'addedAt'>;
+  stock: StockItem | null;
 }
 
 export const WatchlistModal: React.FC<WatchlistModalProps> = ({
@@ -64,7 +65,7 @@ export const WatchlistModal: React.FC<WatchlistModalProps> = ({
         <View className="bg-white dark:bg-gray-800 rounded-t-3xl p-6 max-h-96">
           <View className="flex-row justify-between items-center mb-6">
             <Text className="text-xl font-bold text-gray-900 dark:text-white">
-              Add {stock.symbol} to Watchlist
+              Add {stock.ticker} to Watchlist
             </Text>
             <TouchableOpacity onPress={onClose}>
               <Text className="text-blue-600 dark:text-blue-400 text-lg">Done</Text>
