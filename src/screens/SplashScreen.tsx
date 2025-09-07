@@ -12,7 +12,7 @@ const SplashScreen = () => {
 
     // Navigate to HomeScreen after 3 seconds
     const timer = setTimeout(() => {
-      resetAndNavigate('HomeScreen');
+      resetAndNavigate('TabNavigator');
     }, 3000);
 
     return () => clearTimeout(timer);
@@ -23,9 +23,13 @@ const SplashScreen = () => {
   }));
 
   return (
-    <View className="flex-1 items-center justify-center bg-blue-500">
+    <View className="flex-1 items-center justify-center bg-gradient-to-br from-blue-600 to-purple-700">
       <Animated.View style={animatedStyle}>
-        <Text className="text-3xl font-bold text-white">Welcome to My App</Text>
+        <View className="items-center">
+          <Text className="text-6xl mb-4">📈</Text>
+          <Text className="text-4xl font-bold text-white mb-2">StockTracker</Text>
+          <Text className="text-lg text-blue-100">Your Market Companion</Text>
+        </View>
       </Animated.View>
     </View>
   );
