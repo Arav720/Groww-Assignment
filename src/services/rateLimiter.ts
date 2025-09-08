@@ -3,17 +3,29 @@ import { getStorageItem, setStorageItem, STORAGE_KEYS } from '../store/mmkv';
 import { API_CONFIG } from '../constants/api';
 
 class RateLimiter {
-  private getRateLimitInfo(): RateLimitInfo {
-    const stored = getStorageItem<RateLimitInfo>(STORAGE_KEYS.RATE_LIMIT_DATA);
+  private cachedRateLimitInfo: RateLimitInfo | null = null;
+  private lastCacheTime: number = 0;
+  private readonly CACHE_DURATION = 5000; // Cache for 5 seconds
+
+  private async getRateLimitInfo(): Promise<RateLimitInfo> {
     const now = Date.now();
     
+    // Use cached data if available and recent
+    if (this.cachedRateLimitInfo && (now - this.lastCacheTime) < this.CACHE_DURATION) {
+      return this.cachedRateLimitInfo;
+    }
+
+    const stored = await getStorageItem<RateLimitInfo>(STORAGE_KEYS.RATE_LIMIT_DATA);
+    
     if (!stored) {
-      return {
+      this.cachedRateLimitInfo = {
         count: 0,
         resetTime: now + 60000, // 1 minute from now
         dailyCount: 0,
         dailyResetTime: now + 86400000, // 24 hours from now
       };
+      this.lastCacheTime = now;
+      return this.cachedRateLimitInfo;
     }
 
     // Reset counters if time has passed
@@ -27,15 +39,19 @@ class RateLimiter {
       stored.dailyResetTime = now + 86400000;
     }
 
+    this.cachedRateLimitInfo = stored;
+    this.lastCacheTime = now;
     return stored;
   }
 
-  private saveRateLimitInfo(info: RateLimitInfo): void {
-    setStorageItem(STORAGE_KEYS.RATE_LIMIT_DATA, info);
+  private async saveRateLimitInfo(info: RateLimitInfo): Promise<void> {
+    this.cachedRateLimitInfo = info;
+    this.lastCacheTime = Date.now();
+    await setStorageItem(STORAGE_KEYS.RATE_LIMIT_DATA, info);
   }
 
-  canMakeRequest(): { allowed: boolean; waitTime?: number; reason?: string } {
-    const info = this.getRateLimitInfo();
+  async canMakeRequest(): Promise<{ allowed: boolean; waitTime?: number; reason?: string }> {
+    const info = await this.getRateLimitInfo();
     const now = Date.now();
 
     // Check daily limit
@@ -59,23 +75,23 @@ class RateLimiter {
     return { allowed: true };
   }
 
-  recordRequest(): void {
-    const info = this.getRateLimitInfo();
+  async recordRequest(): Promise<void> {
+    const info = await this.getRateLimitInfo();
     info.count += 1;
     info.dailyCount += 1;
-    this.saveRateLimitInfo(info);
+    await this.saveRateLimitInfo(info);
   }
 
-  getRemainingRequests(): { perMinute: number; daily: number } {
-    const info = this.getRateLimitInfo();
+  async getRemainingRequests(): Promise<{ perMinute: number; daily: number }> {
+    const info = await this.getRateLimitInfo();
     return {
       perMinute: Math.max(0, API_CONFIG.RATE_LIMITS.FREE_TIER.REQUESTS_PER_MINUTE - info.count),
       daily: Math.max(0, API_CONFIG.RATE_LIMITS.FREE_TIER.REQUESTS_PER_DAY - info.dailyCount),
     };
   }
 
-  getNextResetTime(): { perMinute: number; daily: number } {
-    const info = this.getRateLimitInfo();
+  async getNextResetTime(): Promise<{ perMinute: number; daily: number }> {
+    const info = await this.getRateLimitInfo();
     return {
       perMinute: info.resetTime,
       daily: info.dailyResetTime,
@@ -84,7 +100,7 @@ class RateLimiter {
 
   // Method to add artificial delay between requests
   async throttleRequest(): Promise<void> {
-    const THROTTLE_DELAY = 20000; // 20 seconds between requests (3 per minute to be very safe)
+    const THROTTLE_DELAY = 30000; // 30 seconds between requests (2 per minute to be very safe)
     return new Promise(resolve => setTimeout(resolve, THROTTLE_DELAY));
   }
 }

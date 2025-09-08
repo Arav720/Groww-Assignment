@@ -21,18 +21,29 @@ export const useThemeContext = () => {
 };
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<'light' | 'dark'>(() => getTheme());
+  const [theme, setThemeState] = useState<'light' | 'dark'>('light');
   const { setColorScheme } = useColorScheme();
 
-  const toggleTheme = () => {
+  // Load theme on mount
+  useEffect(() => {
+    const loadTheme = async () => {
+      const savedTheme = await getTheme();
+      setThemeState(savedTheme);
+      setColorScheme(savedTheme);
+    };
+    loadTheme();
+  }, [setColorScheme]);
+
+  const toggleTheme = async () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setThemeState(newTheme);
-    saveTheme(newTheme);
+    await saveTheme(newTheme);
   };
 
-  const setTheme = (newTheme: 'light' | 'dark') => {
+  const setTheme = async (newTheme: 'light' | 'dark') => {
     setThemeState(newTheme);
-    saveTheme(newTheme);
+    await saveTheme(newTheme);
+    setColorScheme(newTheme);
   };
 
   const isDark = theme === 'dark';

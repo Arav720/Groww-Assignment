@@ -5,10 +5,13 @@ import { StockItem } from '../types/api';
 // Utility function to sanitize numeric values
 const sanitizeNumericValue = (value: string | number | undefined): string => {
   if (!value) return '0';
-  if (typeof value === 'number') return value.toString();
+  if (typeof value === 'number') {
+    if (isNaN(value) || !isFinite(value)) return '0';
+    return value.toString();
+  }
   // Remove any non-numeric characters except minus and decimal point
   const sanitized = value.toString().replace(/[^\d.-]/g, '');
-  if (sanitized === '' || isNaN(parseFloat(sanitized))) return '0';
+  if (sanitized === '' || isNaN(parseFloat(sanitized)) || !isFinite(parseFloat(sanitized))) return '0';
   return sanitized;
 };
 
@@ -40,7 +43,17 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Load watchlists from storage on mount
   useEffect(() => {
-    loadWatchlists();
+    // Temporarily clear corrupted data on first load
+    const clearAndLoadFresh = async () => {
+      try {
+        await AsyncStorage.removeItem(STORAGE_KEY);
+        console.log('Cleared potentially corrupted watchlist data');
+      } catch (error) {
+        console.error('Failed to clear storage:', error);
+      }
+      loadWatchlists();
+    };
+    clearAndLoadFresh();
   }, []);
 
   // Save watchlists to storage whenever they change
@@ -59,7 +72,12 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ...stock,
             change_percentage: sanitizeNumericValue(stock.change_percentage),
             price: sanitizeNumericValue(stock.price),
+            change_amount: sanitizeNumericValue(stock.change_amount),
             volume: stock.volume || '0',
+            // Ensure all required fields exist
+            ticker: stock.ticker || 'N/A',
+            name: stock.name || stock.ticker || 'Unknown',
+            logo: stock.logo || '',
           })),
         }));
         setWatchlists(sanitizedWatchlists);
@@ -74,6 +92,8 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (error) {
       console.error('Failed to load watchlists:', error);
+      // Clear corrupted data and start fresh
+      await AsyncStorage.removeItem(STORAGE_KEY);
       setWatchlists([
         {
           id: 'watchlist-1',
@@ -113,7 +133,12 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...stock,
       change_percentage: sanitizeNumericValue(stock.change_percentage),
       price: sanitizeNumericValue(stock.price),
+      change_amount: sanitizeNumericValue(stock.change_amount),
       volume: stock.volume || '0',
+      // Ensure all required fields exist
+      ticker: stock.ticker || 'N/A',
+      name: stock.name || stock.ticker || 'Unknown',
+      logo: stock.logo || '',
     };
 
     setWatchlists(prev => prev.map(watchlist => {

@@ -25,18 +25,20 @@ class ApiClient {
   }
 
   private async makeRequest<T>(params: Record<string, string>): Promise<T> {
-    // Temporarily disable rate limiting for debugging
-    // const rateLimitCheck = rateLimiter.canMakeRequest();
-    // if (!rateLimitCheck.allowed) {
-    //   const error: ApiError = {
-    //     message: rateLimitCheck.reason || 'Rate limit exceeded',
-    //     isRateLimit: true,
-    //   };
-    //   throw error;
-    // }
+    // Re-enable rate limiting
+    const rateLimitCheck = await rateLimiter.canMakeRequest();
+    if (!rateLimitCheck.allowed) {
+      const error: ApiError = {
+        message: rateLimitCheck.reason || 'Rate limit exceeded',
+        isRateLimit: true,
+      };
+      throw error;
+    }
 
-    // Temporarily disable throttling
-    // await rateLimiter.throttleRequest();
+    // Re-enable throttling for company overview calls
+    if (params.function === 'OVERVIEW') {
+      await rateLimiter.throttleRequest();
+    }
 
     try {
       // Only log in development mode and reduce verbosity
@@ -56,8 +58,8 @@ class ApiClient {
         console.log('✅ API Response status:', response.status);
       }
 
-      // Record successful request (commented out for debugging)
-      // rateLimiter.recordRequest();
+      // Record successful request
+      await rateLimiter.recordRequest();
 
       // Check for API error responses
       if (typeof response.data === 'object' && response.data !== null) {
@@ -387,11 +389,146 @@ class ApiClient {
     };
   }
 
+  private getMockCompanyOverview(symbol: string): CompanyOverview {
+    const mockCompanies: { [key: string]: Partial<CompanyOverview> } = {
+      'AAPL': {
+        Name: 'Apple Inc.',
+        Description: 'Apple Inc. designs, manufactures, and markets consumer electronics, computer software, and online services worldwide.',
+        Sector: 'Technology',
+        Industry: 'Consumer Electronics',
+        MarketCapitalization: '3500000000000',
+        PERatio: '29.5',
+        DividendYield: '0.44%',
+        EPS: '6.05',
+        '52WeekHigh': '199.62',
+        '52WeekLow': '164.08',
+      },
+      'MSFT': {
+        Name: 'Microsoft Corporation',
+        Description: 'Microsoft Corporation develops, licenses, and supports software, services, devices, and solutions worldwide.',
+        Sector: 'Technology',
+        Industry: 'Software',
+        MarketCapitalization: '3200000000000',
+        PERatio: '32.8',
+        DividendYield: '0.68%',
+        EPS: '12.05',
+        '52WeekHigh': '468.35',
+        '52WeekLow': '309.45',
+      },
+      'GOOGL': {
+        Name: 'Alphabet Inc.',
+        Description: 'Alphabet Inc. provides various products and platforms in the United States, Europe, the Middle East, Africa, the Asia-Pacific, Canada, and Latin America.',
+        Sector: 'Communication Services',
+        Industry: 'Internet Content & Information',
+        MarketCapitalization: '2100000000000',
+        PERatio: '25.4',
+        DividendYield: '0.00%',
+        EPS: '7.80',
+        '52WeekHigh': '193.31',
+        '52WeekLow': '129.40',
+      },
+      'TSLA': {
+        Name: 'Tesla, Inc.',
+        Description: 'Tesla, Inc. designs, develops, manufactures, leases, and sells electric vehicles, and energy generation and storage systems.',
+        Sector: 'Consumer Discretionary',
+        Industry: 'Auto Manufacturers',
+        MarketCapitalization: '1100000000000',
+        PERatio: '65.2',
+        DividendYield: '0.00%',
+        EPS: '5.19',
+        '52WeekHigh': '414.50',
+        '52WeekLow': '138.80',
+      },
+      'NVDA': {
+        Name: 'NVIDIA Corporation',
+        Description: 'NVIDIA Corporation provides graphics and compute and networking solutions in the United States, Taiwan, China, and internationally.',
+        Sector: 'Technology',
+        Industry: 'Semiconductors',
+        MarketCapitalization: '4200000000000',
+        PERatio: '71.3',
+        DividendYield: '0.03%',
+        EPS: '2.44',
+        '52WeekHigh': '974.00',
+        '52WeekLow': '108.13',
+      },
+    };
+
+    const mockData = mockCompanies[symbol] || {
+      Name: `${symbol} Corporation`,
+      Description: 'A leading company in its sector with strong fundamentals and growth prospects.',
+      Sector: 'Technology',
+      Industry: 'Software',
+      MarketCapitalization: '50000000000',
+      PERatio: '25.0',
+      DividendYield: '2.5%',
+      EPS: '3.50',
+      '52WeekHigh': '150.00',
+      '52WeekLow': '80.00',
+    };
+
+    return {
+      Symbol: symbol,
+      AssetType: 'Common Stock',
+      Name: mockData.Name!,
+      Description: `[MOCK DATA - API LIMIT REACHED] ${mockData.Description}`,
+      Exchange: 'NASDAQ',
+      Currency: 'USD',
+      Country: 'USA',
+      Sector: mockData.Sector,
+      Industry: mockData.Industry,
+      Address: '1 Corporate Plaza, Tech City, CA 90210',
+      FullTimeEmployees: '50000',
+      FiscalYearEnd: 'December',
+      LatestQuarter: '2024-09-30',
+      MarketCapitalization: mockData.MarketCapitalization!,
+      EBITDA: '15000000000',
+      PERatio: mockData.PERatio,
+      PEGRatio: '1.5',
+      BookValue: '12.50',
+      DividendPerShare: '1.20',
+      DividendYield: mockData.DividendYield,
+      EPS: mockData.EPS,
+      RevenuePerShareTTM: '45.00',
+      ProfitMargin: '15.5%',
+      OperatingMarginTTM: '18.2%',
+      ReturnOnAssetsTTM: '12.5%',
+      ReturnOnEquityTTM: '22.8%',
+      RevenueTTM: '180000000000',
+      GrossProfitTTM: '80000000000',
+      DilutedEPSTTM: mockData.EPS,
+      QuarterlyEarningsGrowthYOY: '8.5%',
+      QuarterlyRevenueGrowthYOY: '12.3%',
+      AnalystTargetPrice: '125.00',
+      TrailingPE: mockData.PERatio,
+      ForwardPE: '22.5',
+      PriceToSalesRatioTTM: '8.2',
+      PriceToBookRatio: '9.5',
+      EVToRevenue: '7.8',
+      EVToEBITDA: '18.5',
+      Beta: '1.15',
+      '52WeekHigh': mockData['52WeekHigh'],
+      '52WeekLow': mockData['52WeekLow'],
+      '50DayMovingAverage': '115.50',
+      '200DayMovingAverage': '108.75',
+    };
+  }
+
   async getCompanyOverview(symbol: string): Promise<CompanyOverview> {
-    return this.makeRequest<CompanyOverview>({
-      function: API_CONFIG.ENDPOINTS.OVERVIEW,
-      symbol: symbol.toUpperCase(),
-    });
+    try {
+      return await this.makeRequest<CompanyOverview>({
+        function: API_CONFIG.ENDPOINTS.OVERVIEW,
+        symbol: symbol.toUpperCase(),
+      });
+    } catch (error) {
+      // If it's a rate limit error, return mock data instead of throwing
+      if ((error as ApiError).isRateLimit) {
+        console.log(`📊 Using mock company data for ${symbol} due to API limit`);
+        return this.getMockCompanyOverview(symbol.toUpperCase());
+      }
+      
+      // For other errors, still throw
+      throw error;
+    }
   }
 
   async getTimeSeriesDaily(symbol: string): Promise<TimeSeriesDaily> {
@@ -408,12 +545,12 @@ class ApiClient {
     });
   }
 
-  getRemainingRequests() {
-    return rateLimiter.getRemainingRequests();
+  async getRemainingRequests() {
+    return await rateLimiter.getRemainingRequests();
   }
 
-  getNextResetTime() {
-    return rateLimiter.getNextResetTime();
+  async getNextResetTime() {
+    return await rateLimiter.getNextResetTime();
   }
 }
 

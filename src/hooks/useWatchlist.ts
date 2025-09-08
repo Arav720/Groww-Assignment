@@ -1,63 +1,110 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { watchlistManager } from '../store/watchlistStore';
 import { Watchlist, WatchlistItem } from '../types/watchlist';
 
 export const useWatchlist = () => {
-  const [watchlists, setWatchlists] = useState<Watchlist[]>(() => 
-    watchlistManager.getAllWatchlists()
-  );
+  const [watchlists, setWatchlists] = useState<Watchlist[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const refreshWatchlists = useCallback(() => {
-    setWatchlists(watchlistManager.getAllWatchlists());
+  const refreshWatchlists = useCallback(async () => {
+    try {
+      const allWatchlists = await watchlistManager.getAllWatchlists();
+      setWatchlists(allWatchlists);
+    } catch (error) {
+      console.error('Failed to refresh watchlists:', error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const createWatchlist = useCallback((name: string) => {
-    const newWatchlist = watchlistManager.createWatchlist(name);
+  // Load watchlists on mount
+  useEffect(() => {
     refreshWatchlists();
-    return newWatchlist;
   }, [refreshWatchlists]);
 
-  const addToWatchlist = useCallback((
+  const createWatchlist = useCallback(async (name: string) => {
+    try {
+      const newWatchlist = await watchlistManager.createWatchlist(name);
+      await refreshWatchlists();
+      return newWatchlist;
+    } catch (error) {
+      console.error('Failed to create watchlist:', error);
+      throw error;
+    }
+  }, [refreshWatchlists]);
+
+  const addToWatchlist = useCallback(async (
     watchlistId: string, 
     item: Omit<WatchlistItem, 'addedAt'>
   ) => {
-    const success = watchlistManager.addToWatchlist(watchlistId, item);
-    if (success) {
-      refreshWatchlists();
+    try {
+      const success = await watchlistManager.addToWatchlist(watchlistId, item);
+      if (success) {
+        await refreshWatchlists();
+      }
+      return success;
+    } catch (error) {
+      console.error('Failed to add to watchlist:', error);
+      return false;
     }
-    return success;
   }, [refreshWatchlists]);
 
-  const removeFromWatchlist = useCallback((watchlistId: string, symbol: string) => {
-    const success = watchlistManager.removeFromWatchlist(watchlistId, symbol);
-    if (success) {
-      refreshWatchlists();
+  const removeFromWatchlist = useCallback(async (watchlistId: string, symbol: string) => {
+    try {
+      const success = await watchlistManager.removeFromWatchlist(watchlistId, symbol);
+      if (success) {
+        await refreshWatchlists();
+      }
+      return success;
+    } catch (error) {
+      console.error('Failed to remove from watchlist:', error);
+      return false;
     }
-    return success;
   }, [refreshWatchlists]);
 
-  const deleteWatchlist = useCallback((id: string) => {
-    const success = watchlistManager.deleteWatchlist(id);
-    if (success) {
-      refreshWatchlists();
+  const deleteWatchlist = useCallback(async (id: string) => {
+    try {
+      const success = await watchlistManager.deleteWatchlist(id);
+      if (success) {
+        await refreshWatchlists();
+      }
+      return success;
+    } catch (error) {
+      console.error('Failed to delete watchlist:', error);
+      return false;
     }
-    return success;
   }, [refreshWatchlists]);
 
-  const isInWatchlist = useCallback((symbol: string) => {
-    return watchlistManager.isInWatchlist(symbol);
+  const isInWatchlist = useCallback(async (symbol: string) => {
+    try {
+      return await watchlistManager.isInWatchlist(symbol);
+    } catch (error) {
+      console.error('Failed to check watchlist:', error);
+      return false;
+    }
   }, []);
 
-  const getWatchlistsContaining = useCallback((symbol: string) => {
-    return watchlistManager.getWatchlistsContaining(symbol);
+  const getWatchlistsContaining = useCallback(async (symbol: string) => {
+    try {
+      return await watchlistManager.getWatchlistsContaining(symbol);
+    } catch (error) {
+      console.error('Failed to get watchlists containing symbol:', error);
+      return [];
+    }
   }, []);
 
-  const getDefaultWatchlist = useCallback(() => {
-    return watchlistManager.getDefaultWatchlist();
+  const getDefaultWatchlist = useCallback(async () => {
+    try {
+      return await watchlistManager.getDefaultWatchlist();
+    } catch (error) {
+      console.error('Failed to get default watchlist:', error);
+      return null;
+    }
   }, []);
 
   return {
     watchlists,
+    loading,
     createWatchlist,
     addToWatchlist,
     removeFromWatchlist,

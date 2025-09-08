@@ -190,12 +190,15 @@ export const ProductScreen: React.FC = () => {
     queryKey: ['company', symbol],
     queryFn: () => getCompanyOverview(symbol),
     enabled: !!symbol,
-    // Optimized cache settings for prefetched data
-    staleTime: 24 * 60 * 60 * 1000, // 24 hours - prefetched data stays fresh longer
-    gcTime: 48 * 60 * 60 * 1000, // 48 hours in cache
-    retry: 1, // Reduce retries for faster failure
-    retryDelay: 1000, // Quick retry
+    // Aggressive cache settings to minimize API calls
+    staleTime: 7 * 24 * 60 * 60 * 1000, // 7 days - data stays fresh for a week
+    gcTime: 14 * 24 * 60 * 60 * 1000, // 14 days in cache
+    retry: 1, // Single retry to fail fast
+    retryDelay: 2000,
   }) as { data: CompanyOverview | undefined; isLoading: boolean; isError: boolean; error: any; refetch: () => void };
+
+  // Check if we're showing mock data
+  const isMockData = companyData?.Description?.includes('[MOCK DATA - API LIMIT REACHED]');
 
   if (!symbol) {
     return (
@@ -298,6 +301,23 @@ export const ProductScreen: React.FC = () => {
           </View>
         </View>
       </View>
+
+      {/* Mock Data Warning Banner */}
+      {isMockData && (
+        <View className="mx-4 mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg">
+          <View className="flex-row items-center">
+            <Text className="text-amber-600 dark:text-amber-400 text-2xl mr-2">⚠️</Text>
+            <View className="flex-1">
+              <Text className="text-amber-800 dark:text-amber-200 font-semibold text-sm">
+                Showing Mock Data
+              </Text>
+              <Text className="text-amber-700 dark:text-amber-300 text-xs mt-1">
+                API limit reached. Real-time data will resume when limit resets.
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* Price Chart */}
       <View className="px-4 pt-4">

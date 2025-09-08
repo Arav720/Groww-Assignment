@@ -2,9 +2,9 @@ import { WatchlistStore, Watchlist, WatchlistItem } from '../types/watchlist';
 import { getStorageItem, setStorageItem, removeStorageItem, STORAGE_KEYS } from './mmkv';
 
 class WatchlistManager {
-  private getWatchlistStore(): WatchlistStore {
+  private async getWatchlistStore(): Promise<WatchlistStore> {
     try {
-      const store = getStorageItem<WatchlistStore>(STORAGE_KEYS.WATCHLISTS);
+      const store = await getStorageItem<WatchlistStore>(STORAGE_KEYS.WATCHLISTS);
       if (!store) {
         return { watchlists: [] };
       }
@@ -22,21 +22,22 @@ class WatchlistManager {
     }
   }
 
-  private saveWatchlistStore(store: WatchlistStore): void {
-    setStorageItem(STORAGE_KEYS.WATCHLISTS, store);
+  private async saveWatchlistStore(store: WatchlistStore): Promise<void> {
+    await setStorageItem(STORAGE_KEYS.WATCHLISTS, store);
   }
 
-  getAllWatchlists(): Watchlist[] {
-    return this.getWatchlistStore().watchlists;
+  async getAllWatchlists(): Promise<Watchlist[]> {
+    const store = await this.getWatchlistStore();
+    return store.watchlists;
   }
 
-  getWatchlist(id: string): Watchlist | null {
-    const store = this.getWatchlistStore();
+  async getWatchlist(id: string): Promise<Watchlist | null> {
+    const store = await this.getWatchlistStore();
     return store.watchlists.find(w => w.id === id) || null;
   }
 
-  createWatchlist(name: string): Watchlist {
-    const store = this.getWatchlistStore();
+  async createWatchlist(name: string): Promise<Watchlist> {
+    const store = await this.getWatchlistStore();
     const newWatchlist: Watchlist = {
       id: Date.now().toString(),
       name,
@@ -52,13 +53,13 @@ class WatchlistManager {
       store.defaultWatchlistId = newWatchlist.id;
     }
 
-    this.saveWatchlistStore(store);
+    await this.saveWatchlistStore(store);
     return newWatchlist;
   }
 
-  addToWatchlist(watchlistId: string, item: Omit<WatchlistItem, 'addedAt'>): boolean {
+  async addToWatchlist(watchlistId: string, item: Omit<WatchlistItem, 'addedAt'>): Promise<boolean> {
     try {
-      const store = this.getWatchlistStore();
+      const store = await this.getWatchlistStore();
       const watchlist = store.watchlists.find(w => w.id === watchlistId);
       
       if (!watchlist) return false;
@@ -83,7 +84,7 @@ class WatchlistManager {
       });
       watchlist.updatedAt = Date.now();
 
-      this.saveWatchlistStore(store);
+      await this.saveWatchlistStore(store);
       return true;
     } catch (error) {
       console.error('Error adding to watchlist:', error);
@@ -91,8 +92,8 @@ class WatchlistManager {
     }
   }
 
-  removeFromWatchlist(watchlistId: string, ticker: string): boolean {
-    const store = this.getWatchlistStore();
+  async removeFromWatchlist(watchlistId: string, ticker: string): Promise<boolean> {
+    const store = await this.getWatchlistStore();
     const watchlist = store.watchlists.find(w => w.id === watchlistId);
     
     if (!watchlist) return false;
@@ -102,15 +103,15 @@ class WatchlistManager {
     
     if (watchlist.items.length !== initialLength) {
       watchlist.updatedAt = Date.now();
-      this.saveWatchlistStore(store);
+      await this.saveWatchlistStore(store);
       return true;
     }
 
     return false;
   }
 
-  deleteWatchlist(id: string): boolean {
-    const store = this.getWatchlistStore();
+  async deleteWatchlist(id: string): Promise<boolean> {
+    const store = await this.getWatchlistStore();
     const initialLength = store.watchlists.length;
     store.watchlists = store.watchlists.filter(w => w.id !== id);
     
@@ -119,48 +120,48 @@ class WatchlistManager {
       if (store.defaultWatchlistId === id) {
         store.defaultWatchlistId = store.watchlists[0]?.id;
       }
-      this.saveWatchlistStore(store);
+      await this.saveWatchlistStore(store);
       return true;
     }
 
     return false;
   }
 
-  isInWatchlist(ticker: string): boolean {
-    const store = this.getWatchlistStore();
+  async isInWatchlist(ticker: string): Promise<boolean> {
+    const store = await this.getWatchlistStore();
     return store.watchlists.some(watchlist => 
       watchlist.items.some(item => item.ticker === ticker)
     );
   }
 
-  getWatchlistsContaining(ticker: string): Watchlist[] {
-    const store = this.getWatchlistStore();
+  async getWatchlistsContaining(ticker: string): Promise<Watchlist[]> {
+    const store = await this.getWatchlistStore();
     return store.watchlists.filter(watchlist =>
       watchlist.items.some(item => item.ticker === ticker)
     );
   }
 
-  getDefaultWatchlist(): Watchlist | null {
-    const store = this.getWatchlistStore();
+  async getDefaultWatchlist(): Promise<Watchlist | null> {
+    const store = await this.getWatchlistStore();
     if (!store.defaultWatchlistId) return null;
-    return this.getWatchlist(store.defaultWatchlistId);
+    return await this.getWatchlist(store.defaultWatchlistId);
   }
 
-  setDefaultWatchlist(id: string): boolean {
-    const store = this.getWatchlistStore();
+  async setDefaultWatchlist(id: string): Promise<boolean> {
+    const store = await this.getWatchlistStore();
     const watchlist = store.watchlists.find(w => w.id === id);
     
     if (!watchlist) return false;
 
     store.defaultWatchlistId = id;
-    this.saveWatchlistStore(store);
+    await this.saveWatchlistStore(store);
     return true;
   }
 
   // Utility function to reset corrupted data
-  resetWatchlistData(): void {
+  async resetWatchlistData(): Promise<void> {
     try {
-      removeStorageItem(STORAGE_KEYS.WATCHLISTS);
+      await removeStorageItem(STORAGE_KEYS.WATCHLISTS);
       console.log('Watchlist data reset successfully');
     } catch (error) {
       console.error('Error resetting watchlist data:', error);

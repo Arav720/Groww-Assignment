@@ -1,10 +1,10 @@
 export const API_CONFIG = {
   BASE_URL: 'https://www.alphavantage.co/query',
-  API_KEY: 'BQZOQAIHWFNUPYFE',
+  API_KEY: '0CW498ZCE26J6K4S',
   RATE_LIMITS: {
     FREE_TIER: {
-      REQUESTS_PER_MINUTE: 3, // Very conservative for multiple stock fetching
-      REQUESTS_PER_DAY: 35,   // Leave plenty of buffer
+      REQUESTS_PER_MINUTE: 2, // Even more conservative - only 2 per minute
+      REQUESTS_PER_DAY: 25,   // Reduced daily limit to be very safe
     },
   },
   ENDPOINTS: {
