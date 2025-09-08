@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ExploreScreen } from '../screens/ExploreScreen';
-import { WatchlistScreen } from '../screens/WatchlistScreen_simple';
+import { WatchlistScreen } from '../screens/WatchlistScreen';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useThemeContext } from '../context/ThemeContext';
 import { Text } from 'react-native';

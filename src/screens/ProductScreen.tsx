@@ -1,17 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getCompanyOverview } from '../services/apiClient';
-import { CompanyOverview } from '../types/api';
-import { addToWatchlist } from './WatchlistScreen';
+import { CompanyOverview, StockItem } from '../types/api';
+import { WatchlistDropdown } from '../components/WatchlistDropdown';
+import { useWatchlist } from '../context/WatchlistContext';
 
 // Chart data type
 interface ChartDataPoint {
@@ -95,7 +95,7 @@ const PriceChart = ({ data }: { data: ChartDataPoint[] }) => {
   const range = maxValue - minValue;
   
   return (
-    <View className="bg-white dark:bg-gray-800 rounded-xl p-4 mb-4 shadow-sm">
+    <View className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
       <View className="flex-row justify-between items-center mb-4">
         <Text className="text-lg font-bold text-gray-900 dark:text-white">
           Price Chart (30 Days)
@@ -108,22 +108,22 @@ const PriceChart = ({ data }: { data: ChartDataPoint[] }) => {
       </View>
       
       {/* Simple Line Chart using Views */}
-      <View className={`h-48 ${backgroundColor} ${borderColor} border rounded-lg p-4 relative`}>
+      <View className={`h-40 ${backgroundColor} ${borderColor} border rounded-lg p-3 relative`}>
         {/* Y-axis labels */}
-        <View className="absolute left-1 top-2 bottom-2 justify-between">
+        <View className="absolute left-1 top-1 bottom-1 justify-between">
           <Text className="text-xs text-gray-500">${maxValue.toFixed(0)}</Text>
           <Text className="text-xs text-gray-500">${((maxValue + minValue) / 2).toFixed(0)}</Text>
           <Text className="text-xs text-gray-500">${minValue.toFixed(0)}</Text>
         </View>
         
         {/* Chart area */}
-        <View className="ml-8 h-full flex-row items-end">
+        <View className="ml-6 h-full flex-row items-end justify-start">
           {data.map((point, index) => {
-            const height = range > 0 ? ((point.value - minValue) / range) * 160 : 80;
+            const height = range > 0 ? ((point.value - minValue) / range) * 120 : 60;
             return (
               <View
                 key={index}
-                className="flex-1 justify-end items-center"
+                className={`flex-1 justify-end items-center ${index > 0 ? 'mx-0.5' : ''}`}
               >
                 {/* Data point */}
                 <View 
@@ -174,6 +174,8 @@ export const ProductScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const { symbol, logo } = (route.params as ProductScreenParams) || {};
+  const [showWatchlistDropdown, setShowWatchlistDropdown] = useState(false);
+  const { isStockInAnyWatchlist } = useWatchlist();
 
   // Memoize chart data for better performance
   const chartData = useMemo(() => generateChartData(symbol || 'STOCK'), [symbol]);
@@ -249,36 +251,40 @@ export const ProductScreen: React.FC = () => {
     return isNaN(num) ? 'N/A' : `${num.toFixed(2)}%`;
   };
 
-  const handleAddToWatchlist = () => {
-    if (!companyData) return;
-    
-    const stockItem = {
-      ticker: companyData.Symbol,
-      price: '0.00', // Price would need to be fetched from real-time data
-      change_amount: '0.00',
-      change_percentage: '0.00%',
-      volume: '0',
-      logo: logo,
-    };
-    
-    const added = addToWatchlist(stockItem);
-    if (added) {
-      Alert.alert('Success', `${companyData.Symbol} added to watchlist`);
-    } else {
-      Alert.alert('Info', `${companyData.Symbol} is already in your watchlist`);
-    }
+  // Create stock item for watchlist
+  const stockItem: StockItem = {
+    ticker: companyData?.Symbol || symbol || '',
+    name: companyData?.Name || '',
+    price: '0.00', // Price would need to be fetched from real-time data
+    change_amount: '0.00',
+    change_percentage: '0.00%',
+    volume: '0',
+    logo: logo,
   };
+
+  const isInWatchlist = companyData ? isStockInAnyWatchlist(companyData.Symbol) : false;
 
   return (
     <ScrollView className="flex-1 bg-white dark:bg-gray-900">
       {/* Header */}
       <View className="px-4 py-6 bg-gradient-to-r from-blue-500 to-purple-600">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          className="mb-4"
-        >
-          <Text className="text-white text-lg">← Back</Text>
-        </TouchableOpacity>
+        <View className="flex-row justify-between items-center mb-4">
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+          >
+            <Text className="text-white text-lg">← Back</Text>
+          </TouchableOpacity>
+          
+          {/* Watchlist Icon */}
+          <TouchableOpacity
+            onPress={() => setShowWatchlistDropdown(true)}
+            className="w-10 h-10 rounded-full bg-white/20 items-center justify-center"
+          >
+            <Text className="text-white text-xl">
+              {isInWatchlist ? '💾' : '📋'}
+            </Text>
+          </TouchableOpacity>
+        </View>
         
         <View className="flex-row items-center space-x-4">
           <Image
@@ -294,12 +300,12 @@ export const ProductScreen: React.FC = () => {
       </View>
 
       {/* Price Chart */}
-      <View className="px-4 pb-4">
+      <View className="px-4 pt-4">
         <PriceChart data={chartData} />
       </View>
 
       {/* Company Overview */}
-      <View className="p-4">
+      <View className="px-4 pt-4">
         <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">
           Company Overview
         </Text>
@@ -442,17 +448,16 @@ export const ProductScreen: React.FC = () => {
             </View>
           </View>
         </View>
-
-        {/* Add to Watchlist Button */}
-        <TouchableOpacity 
-          className="mt-6 bg-blue-500 py-4 rounded-lg"
-          onPress={handleAddToWatchlist}
-        >
-          <Text className="text-white text-center font-semibold text-lg">
-            Add to Watchlist
-          </Text>
-        </TouchableOpacity>
       </View>
+      
+      {/* Watchlist Dropdown */}
+      {companyData && (
+        <WatchlistDropdown
+          visible={showWatchlistDropdown}
+          onClose={() => setShowWatchlistDropdown(false)}
+          stock={stockItem}
+        />
+      )}
     </ScrollView>
   );
 };

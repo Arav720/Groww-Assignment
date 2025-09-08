@@ -11,7 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { StockCard } from '../components/StockCard';
 import { FancyLoader } from '../components/FancyLoader';
-import { WatchlistModal } from '../components/WatchlistModal_new';
+import { WatchlistDropdown } from '../components/WatchlistDropdown';
 import { getTopGainersLosers } from '../services/apiClient';
 import { CACHE_KEYS } from '../constants/api';
 import { StockItem } from '../types/api';
@@ -307,7 +307,7 @@ export const ExploreScreen: React.FC = () => {
 
       {/* Watchlist Modal */}
       {selectedStock && (
-        <WatchlistModal
+        <WatchlistDropdown
           visible={watchlistModalVisible}
           onClose={() => {
             setWatchlistModalVisible(false);

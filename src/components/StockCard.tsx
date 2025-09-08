@@ -63,6 +63,16 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onPress, onAddToWat
     return num.toString();
   };
 
+  // Sanitize percentage value
+  const formatPercentage = (percentage: string) => {
+    if (!percentage) return '0%';
+    // Remove any non-numeric characters except minus and decimal point
+    const sanitized = percentage.replace(/[^\d.-]/g, '');
+    if (sanitized === '' || isNaN(parseFloat(sanitized))) return '0%';
+    const num = parseFloat(sanitized);
+    return `${num.toFixed(2)}%`;
+  };
+
   // Always show a colored circle with the first letter if logo is missing (or for real data)
   const showLetterLogo = !stock.logo;
   const letter = (stock.name ? stock.name.charAt(0) : stock.ticker.charAt(0)).toUpperCase();
@@ -110,7 +120,7 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onPress, onAddToWat
           {/* Performance Badge */}
           <View className={`px-2 py-1 rounded-full min-w-16 ${isPositive ? 'bg-green-100 dark:bg-green-900' : 'bg-red-100 dark:bg-red-900'}`}>
             <Text className={`text-xs font-bold ${changeColor} text-center`} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.8}>
-              {stock.change_percentage}
+              {formatPercentage(stock.change_percentage)}
             </Text>
           </View>
         </View>

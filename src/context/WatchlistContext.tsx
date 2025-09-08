@@ -2,6 +2,16 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StockItem } from '../types/api';
 
+// Utility function to sanitize numeric values
+const sanitizeNumericValue = (value: string | number | undefined): string => {
+  if (!value) return '0';
+  if (typeof value === 'number') return value.toString();
+  // Remove any non-numeric characters except minus and decimal point
+  const sanitized = value.toString().replace(/[^\d.-]/g, '');
+  if (sanitized === '' || isNaN(parseFloat(sanitized))) return '0';
+  return sanitized;
+};
+
 export interface Watchlist {
   id: string;
   name: string;
@@ -16,6 +26,7 @@ interface WatchlistContextType {
   removeStockFromWatchlist: (watchlistId: string, ticker: string) => void;
   getWatchlist: (id: string) => Watchlist | undefined;
   isStockInAnyWatchlist: (ticker: string) => boolean;
+  clearAllWatchlists: () => Promise<void>;
 }
 
 const WatchlistContext = createContext<WatchlistContextType | undefined>(undefined);
@@ -37,10 +48,34 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const loadWatchlists = async () => {
     try {
+      // Temporarily clear any corrupted data and start fresh
+      await AsyncStorage.removeItem(STORAGE_KEY);
+      
+      // Create default watchlist if none exist
+      const defaultWatchlist: Watchlist = {
+        id: 'watchlist-1',
+        name: 'Watchlist 1',
+        stocks: [],
+      };
+      setWatchlists([defaultWatchlist]);
+      
+      /* Original loading logic - commented out temporarily to clear corrupted data
       const storedWatchlists = await AsyncStorage.getItem(STORAGE_KEY);
       if (storedWatchlists) {
         const parsed = JSON.parse(storedWatchlists);
-        setWatchlists(parsed);
+        
+        // Sanitize loaded data to prevent formatting errors
+        const sanitizedWatchlists = parsed.map((watchlist: Watchlist) => ({
+          ...watchlist,
+          stocks: watchlist.stocks.map((stock: StockItem) => ({
+            ...stock,
+            change_percentage: sanitizeNumericValue(stock.change_percentage),
+            price: sanitizeNumericValue(stock.price),
+            volume: stock.volume || '0',
+          })),
+        }));
+        
+        setWatchlists(sanitizedWatchlists);
       } else {
         // Create default watchlist if none exist
         const defaultWatchlist: Watchlist = {
@@ -50,6 +85,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
         setWatchlists([defaultWatchlist]);
       }
+      */
     } catch (error) {
       console.error('Failed to load watchlists:', error);
       // Create default watchlist on error
@@ -84,6 +120,14 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const addStockToWatchlist = (watchlistId: string, stock: StockItem) => {
+    // Sanitize stock data before saving
+    const sanitizedStock = {
+      ...stock,
+      change_percentage: sanitizeNumericValue(stock.change_percentage),
+      price: sanitizeNumericValue(stock.price),
+      volume: stock.volume || '0',
+    };
+
     setWatchlists(prev => prev.map(watchlist => {
       if (watchlist.id === watchlistId) {
         // Check if stock already exists
@@ -91,7 +135,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (!exists) {
           return {
             ...watchlist,
-            stocks: [...watchlist.stocks, stock],
+            stocks: [...watchlist.stocks, sanitizedStock],
           };
         }
       }
@@ -121,6 +165,21 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
+  const clearAllWatchlists = async () => {
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEY);
+      // Create default watchlist
+      const defaultWatchlist: Watchlist = {
+        id: 'watchlist-1',
+        name: 'Watchlist 1',
+        stocks: [],
+      };
+      setWatchlists([defaultWatchlist]);
+    } catch (error) {
+      console.error('Failed to clear watchlists:', error);
+    }
+  };
+
   const value: WatchlistContextType = {
     watchlists,
     createWatchlist,
@@ -129,6 +188,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     removeStockFromWatchlist,
     getWatchlist,
     isStockInAnyWatchlist,
+    clearAllWatchlists,
   };
 
   return (
