@@ -83,7 +83,7 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onPress, onAddToWat
       onPress={handlePress}
       android_ripple={{ color: '#E5E7EB' }}
     >
-      <View className="relative">
+      <View className="relative">{/* Additional container for proper constraints */}
         {/* Header with Logo and Ticker */}
         <View className="flex-row justify-between items-center p-3 pb-2">
           <View className="flex-row items-center flex-1 mr-2">
@@ -117,9 +117,9 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onPress, onAddToWat
               </Text>
             </View>
           </View>
-          {/* Performance Badge */}
-          <View className={`px-2 py-1 rounded-full min-w-16 ${isPositive ? 'bg-green-100 dark:bg-green-900' : 'bg-red-100 dark:bg-red-900'}`}>
-            <Text className={`text-xs font-bold ${changeColor} text-center`} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.8}>
+          {/* Performance Badge - Fixed width to prevent overflow */}
+          <View className={`px-2 py-1 rounded-full w-16 ${isPositive ? 'bg-green-100 dark:bg-green-900' : 'bg-red-100 dark:bg-red-900'}`}>
+            <Text className={`text-xs font-bold ${changeColor} text-center`} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.7}>
               {formatPercentage(stock.change_percentage)}
             </Text>
           </View>

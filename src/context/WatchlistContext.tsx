@@ -38,7 +38,17 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Load watchlists from storage on mount
   useEffect(() => {
-    loadWatchlists();
+    // Clear any corrupted data on first load (temporary fix)
+    const clearAndLoad = async () => {
+      try {
+        await AsyncStorage.removeItem(STORAGE_KEY);
+        console.log('Cleared corrupted watchlist data');
+      } catch (error) {
+        console.error('Failed to clear storage:', error);
+      }
+      loadWatchlists();
+    };
+    clearAndLoad();
   }, []);
 
   // Save watchlists to storage whenever they change
@@ -48,18 +58,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const loadWatchlists = async () => {
     try {
-      // Temporarily clear any corrupted data and start fresh
-      await AsyncStorage.removeItem(STORAGE_KEY);
-      
-      // Create default watchlist if none exist
-      const defaultWatchlist: Watchlist = {
-        id: 'watchlist-1',
-        name: 'Watchlist 1',
-        stocks: [],
-      };
-      setWatchlists([defaultWatchlist]);
-      
-      /* Original loading logic - commented out temporarily to clear corrupted data
       const storedWatchlists = await AsyncStorage.getItem(STORAGE_KEY);
       if (storedWatchlists) {
         const parsed = JSON.parse(storedWatchlists);
@@ -85,7 +83,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
         setWatchlists([defaultWatchlist]);
       }
-      */
     } catch (error) {
       console.error('Failed to load watchlists:', error);
       // Create default watchlist on error

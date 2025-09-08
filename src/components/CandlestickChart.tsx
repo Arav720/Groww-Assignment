@@ -392,26 +392,67 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
           );
         })()}
 
-        {/* Performance Badge */}
-        <Rect
-          x={8}
-          y={8}
-          width={35}
-          height={16}
-          fill={isPositive ? selectedTheme.positive : selectedTheme.negative}
-          rx="8"
-          opacity="0.9"
-        />
-        <SvgText
-          x={25.5}
-          y={18}
-          fontSize="9"
-          fontWeight="600"
-          fill="white"
-          textAnchor="middle"
-        >
-          {isPositive ? '+' : ''}{parseFloat(changePercentage.replace('%', '')).toFixed(1)}%
-        </SvgText>
+        {/* Performance Badge (dynamic & precise spacing) */}
+        {(() => {
+          const raw = parseFloat(changePercentage.replace('%', ''));
+          const sign = isPositive ? '+' : '';
+          const numText = isFinite(raw) ? raw.toFixed(1) : '0.0';
+          // Approx character width at fontSize 8 ~4.2px; add padding
+          const contentChars = sign.length + numText.length + 1; // + number %
+          const badgeWidth = Math.max(34, 6 + contentChars * 4.2); // min width 34
+          const baseX = 8; // left edge
+          const centerY = 18;
+          const signX = baseX + 6; // slight left padding
+          const numberX = sign ? signX + 5 : signX; // space after sign
+          // Slightly tighter gap for negative (no sign) values
+          // Bring % a bit closer for negatives (no sign)
+          const percentX = numberX + numText.length * 4.2 + (sign ? 2 : 0.3);
+          return (
+            <React.Fragment>
+              <Rect
+                x={baseX}
+                y={8}
+                width={badgeWidth}
+                height={16}
+                fill={isPositive ? selectedTheme.positive : selectedTheme.negative}
+                rx="8"
+                opacity="0.9"
+              />
+              {sign && (
+                <SvgText
+                  x={signX}
+                  y={centerY}
+                  fontSize="8"
+                  fontWeight="600"
+                  fill="white"
+                  textAnchor="start"
+                >
+                  {sign}
+                </SvgText>
+              )}
+              <SvgText
+                x={numberX}
+                y={centerY}
+                fontSize="8"
+                fontWeight="600"
+                fill="white"
+                textAnchor="start"
+              >
+                {numText}
+              </SvgText>
+              <SvgText
+                x={percentX}
+                y={centerY}
+                fontSize="8"
+                fontWeight="600"
+                fill="white"
+                textAnchor="start"
+              >
+                %
+              </SvgText>
+            </React.Fragment>
+          );
+        })()}
 
         {/* Ticker Badge */}
         <Rect

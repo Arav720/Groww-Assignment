@@ -15,6 +15,24 @@ import { getTopGainersLosers } from '../services/apiClient';
 import { StockItem } from '../types/api';
 import { useStockPreloader } from '../hooks/useStockPreloader';
 
+// Utility function to sanitize stock data
+const sanitizeStockData = (stock: StockItem): StockItem => ({
+  ...stock,
+  change_percentage: sanitizeNumericValue(stock.change_percentage),
+  price: sanitizeNumericValue(stock.price),
+  change_amount: sanitizeNumericValue(stock.change_amount),
+  volume: stock.volume || '0',
+});
+
+const sanitizeNumericValue = (value: string | number | undefined): string => {
+  if (!value) return '0';
+  if (typeof value === 'number') return value.toString();
+  // Remove any non-numeric characters except minus and decimal point
+  const sanitized = value.toString().replace(/[^\d.-]/g, '');
+  if (sanitized === '' || isNaN(parseFloat(sanitized))) return '0';
+  return sanitized;
+};
+
 const styles = StyleSheet.create({
   columnWrapper: {
     justifyContent: 'space-between',
@@ -55,7 +73,10 @@ export const ViewAllScreen: React.FC = () => {
   });
 
   const currentData = type === 'gainers' ? stockData?.top_gainers : stockData?.top_losers;
-  const allItems = useMemo(() => currentData || [], [currentData]);
+  const allItems = useMemo(() => 
+    (currentData || []).map(sanitizeStockData), 
+    [currentData]
+  );
   
   // Prepare data for prefetching - prioritize visible items
   const prefetchData = useMemo(() => {

@@ -19,6 +19,24 @@ import { navigate } from '../utils/NavigationUtils';
 import { useStockPreloader } from '../hooks/useStockPreloader';
 import { testApiDirect } from '../utils/apiTestDirect';
 
+// Utility function to sanitize stock data
+const sanitizeStockData = (stock: StockItem): StockItem => ({
+  ...stock,
+  change_percentage: sanitizeNumericValue(stock.change_percentage),
+  price: sanitizeNumericValue(stock.price),
+  change_amount: sanitizeNumericValue(stock.change_amount),
+  volume: stock.volume || '0',
+});
+
+const sanitizeNumericValue = (value: string | number | undefined): string => {
+  if (!value) return '0';
+  if (typeof value === 'number') return value.toString();
+  // Remove any non-numeric characters except minus and decimal point
+  const sanitized = value.toString().replace(/[^\d.-]/g, '');
+  if (sanitized === '' || isNaN(parseFloat(sanitized))) return '0';
+  return sanitized;
+};
+
 export const ExploreScreen: React.FC = () => {
   const [watchlistModalVisible, setWatchlistModalVisible] = useState(false);
   const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
@@ -48,14 +66,20 @@ export const ExploreScreen: React.FC = () => {
   // Prepare combined stock list for prefetching (prioritize top gainers first)
   const allStocks = useMemo(() => {
     if (!stockData) return [];
-    const gainers = stockData.top_gainers || [];
-    const losers = stockData.top_losers || [];
+    const gainers = (stockData.top_gainers || []).map(sanitizeStockData);
+    const losers = (stockData.top_losers || []).map(sanitizeStockData);
     return [...gainers, ...losers];
   }, [stockData]);
 
   // Get top 4 gainers and losers for display
-  const topGainers = stockData?.top_gainers?.slice(0, 4) || [];
-  const topLosers = stockData?.top_losers?.slice(0, 4) || [];
+  const topGainers = useMemo(() => 
+    (stockData?.top_gainers?.slice(0, 4) || []).map(sanitizeStockData), 
+    [stockData]
+  );
+  const topLosers = useMemo(() => 
+    (stockData?.top_losers?.slice(0, 4) || []).map(sanitizeStockData), 
+    [stockData]
+  );
 
   // Filtered stocks by search (for search functionality)
   const filteredStocks = useMemo(() => {
@@ -297,7 +321,7 @@ export const ExploreScreen: React.FC = () => {
         ) : (
           <>
             {/* Top Gainers Section */}
-            {renderSection('Top Gainers', topGainers, 'gainers', '🚀')}
+            {renderSection('Top Gainers', topGainers, 'gainers', '📈')}
 
             {/* Top Losers Section */}
             {renderSection('Top Losers', topLosers, 'losers', '📉')}
