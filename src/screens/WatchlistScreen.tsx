@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
   TextInput,
+  StyleSheet,
 } from 'react-native';
 import { useWatchlist } from '../context/WatchlistContext';
 import { StockCard } from '../components/StockCard';
@@ -13,7 +14,7 @@ import { FancyLoader } from '../components/FancyLoader';
 import { StockItem } from '../types/api';
 
 export const WatchlistScreen: React.FC = () => {
-  const { watchlists, createWatchlist, deleteWatchlist, removeStockFromWatchlist } = useWatchlist();
+  const { watchlists, createWatchlist, deleteWatchlist, removeStockFromWatchlist, loading } = useWatchlist();
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<string>(
     watchlists.length > 0 ? watchlists[0].id : ''
   );
@@ -121,12 +122,22 @@ export const WatchlistScreen: React.FC = () => {
     </View>
   );
 
-  if (watchlists.length === 0) {
+  if (loading) {
     return (
       <View className="flex-1 justify-center items-center bg-white dark:bg-gray-900 p-6">
         <FancyLoader type="pulse" />
         <Text className="text-gray-600 dark:text-gray-400 text-center mt-4">
           Setting up your watchlists...
+        </Text>
+      </View>
+    );
+  }
+
+  if (watchlists.length === 0) {
+    return (
+      <View className="flex-1 justify-center items-center bg-white dark:bg-gray-900 p-6">
+        <Text className="text-gray-600 dark:text-gray-400 text-center mt-4">
+          No watchlists found.
         </Text>
       </View>
     );
@@ -142,7 +153,7 @@ export const WatchlistScreen: React.FC = () => {
           keyExtractor={item => item.id}
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16 }}
+          contentContainerStyle={styles.tabsContainer}
         />
         
         {/* Add/Delete Buttons */}
@@ -205,7 +216,7 @@ export const WatchlistScreen: React.FC = () => {
               renderItem={renderStockItem}
               keyExtractor={item => item.ticker}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingTop: 16, paddingBottom: 100 }}
+              contentContainerStyle={styles.listContent}
             />
           )}
         </View>
@@ -219,3 +230,14 @@ export const WatchlistScreen: React.FC = () => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  tabsContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  listContent: {
+    paddingTop: 16,
+    paddingBottom: 100,
+  },
+});

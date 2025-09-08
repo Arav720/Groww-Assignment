@@ -20,6 +20,7 @@ export interface Watchlist {
 
 interface WatchlistContextType {
   watchlists: Watchlist[];
+  loading: boolean;
   createWatchlist: (name: string) => void;
   deleteWatchlist: (id: string) => void;
   addStockToWatchlist: (watchlistId: string, stock: StockItem) => void;
@@ -35,20 +36,11 @@ const STORAGE_KEY = 'watchlists';
 
 export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [watchlists, setWatchlists] = useState<Watchlist[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
   // Load watchlists from storage on mount
   useEffect(() => {
-    // Clear any corrupted data on first load (temporary fix)
-    const clearAndLoad = async () => {
-      try {
-        await AsyncStorage.removeItem(STORAGE_KEY);
-        console.log('Cleared corrupted watchlist data');
-      } catch (error) {
-        console.error('Failed to clear storage:', error);
-      }
-      loadWatchlists();
-    };
-    clearAndLoad();
+    loadWatchlists();
   }, []);
 
   // Save watchlists to storage whenever they change
@@ -61,8 +53,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const storedWatchlists = await AsyncStorage.getItem(STORAGE_KEY);
       if (storedWatchlists) {
         const parsed = JSON.parse(storedWatchlists);
-        
-        // Sanitize loaded data to prevent formatting errors
         const sanitizedWatchlists = parsed.map((watchlist: Watchlist) => ({
           ...watchlist,
           stocks: watchlist.stocks.map((stock: StockItem) => ({
@@ -72,26 +62,27 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             volume: stock.volume || '0',
           })),
         }));
-        
         setWatchlists(sanitizedWatchlists);
       } else {
-        // Create default watchlist if none exist
-        const defaultWatchlist: Watchlist = {
-          id: 'watchlist-1',
-          name: 'Watchlist 1',
-          stocks: [],
-        };
-        setWatchlists([defaultWatchlist]);
+        setWatchlists([
+          {
+            id: 'watchlist-1',
+            name: 'Watchlist 1',
+            stocks: [],
+          },
+        ]);
       }
     } catch (error) {
       console.error('Failed to load watchlists:', error);
-      // Create default watchlist on error
-      const defaultWatchlist: Watchlist = {
-        id: 'watchlist-1',
-        name: 'Watchlist 1',
-        stocks: [],
-      };
-      setWatchlists([defaultWatchlist]);
+      setWatchlists([
+        {
+          id: 'watchlist-1',
+          name: 'Watchlist 1',
+          stocks: [],
+        },
+      ]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -179,6 +170,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const value: WatchlistContextType = {
     watchlists,
+    loading,
     createWatchlist,
     deleteWatchlist,
     addStockToWatchlist,
